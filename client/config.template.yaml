@@ -1,0 +1,129 @@
+# Tau-VPN · клиент mihomo — ШАБЛОН (в git). Рабочий конфиг с ключами: client/out/config.yaml (вне git),
+# его собирает scripts/make_client_config.py из secrets/ (один сервер или несколько — шаблон один).
+# Принципы: без TUN, без DIRECT, без локального DNS, только IPv4, выход через физический адаптер
+# (мимо маршрутов других VPN), приоритет каналов — группа fallback TUNNEL.
+#
+# Устройство: общая часть + блок одного сервера между строками «#@server-begin» и «#@server-end».
+# Блок повторяется для каждого сервера из secrets/servers.txt (по порядку); ID в нём — id сервера.
+# Список группы, правила по серверам и строки interface-name генератор собирает сам.
+
+mixed-port: ${PORT}            # HTTP + SOCKS5 на 127.0.0.1 — единственный вход для программ
+allow-lan: false
+mode: rule
+log-level: ${LOG_LEVEL}
+ipv6: false
+unified-delay: true
+tcp-concurrent: false
+find-process-mode: always    # панель показывает, какие программы идут через туннель
+geo-auto-update: false
+${IFACE_LINE}
+external-controller: 127.0.0.1:${API_PORT}
+secret: "${API_SECRET}"
+external-controller-cors:     # из браузера API доступен только странице панели значка
+  allow-origins: ["http://127.0.0.1:${TRAY_PORT}"]
+  allow-private-network: false
+profile:
+  store-selected: false
+  store-fake-ip: false
+dns:
+  enable: false                # имена сайтов резолвит сервер (remote-dns-resolve), системный DNS не нужен
+
+proxies:
+#@server-begin
+  # ${ID} · невидимая база — AmneziaWG 3 / UDP → ${LABEL}. В группе не участвует: только «дорога» для ${ID}/udp
+  # и служебный вход на сервер (SSH и DNS по адресам ${NET}.x).
+  - name: "${ID}/awg"
+    type: wireguard
+    server: ${IPV4}
+    port: ${AWG_PORT}
+    ip: ${NET}.2
+    private-key: ${AWG_CLIENT_PRIV}
+    public-key: ${AWG_SERVER_PUB}
+    pre-shared-key: ${AWG_PSK}
+    allowed-ips: ['0.0.0.0/0']
+    udp: true
+    ip-stack:                  # стек mihomo (MIPS) с BBR: отдача 52–55 Мбит/с против 19–40 у cubic (Р-17)
+      mode: mips
+      congestion-controller: bbr
+    mtu: ${MTU}                # внешний пакет ≤ 1450: шлюзы некоторых хостеров режут всё больше 1456 (Р-18)
+    persistent-keepalive: 25
+    remote-dns-resolve: true
+    dns: [${NET}.1]            # свой unbound на сервере внутри туннеля, не публичные DNS (Р-23)
+${IFACE_PROXY_LINE}
+    amnezia-wg-option:
+      version: 3
+      jc: 6                    # Jc/Jmin/Jmax у клиента свои (могут отличаться от сервера)
+      jmin: 96
+      jmax: 1000
+      s1: ${AWG_S1}
+      s2: ${AWG_S2}
+      s3: ${AWG_S3}
+      s4: ${AWG_S4}
+      h1: 1
+      h2: 2
+      h3: 3
+      h4: 4
+      header-protection-key: ${AWG_HPK}
+      content-padding-addition: "0-16"
+      # random-trailers: выключен (Р-05)
+
+  # ${ID}/udp — Shadowsocks-2022 внутри AWG (сервер слушает только ${NET}.1). TCP заканчивается на сервере,
+  # к ПК данные идут с BBR сервера: на пути с потерями это в десятки раз быстрее чистого AWG (Р-16).
+  - name: "${ID}/udp"
+    type: ss
+    server: ${NET}.1
+    port: ${SS_PORT}
+    cipher: 2022-blake3-aes-128-gcm
+    password: "${SS_PASSWORD}"
+    udp: true
+    dialer-proxy: "${ID}/awg"
+
+  # ${ID}/tcp — VLESS + REALITY + XHTTP / TCP 443. Снаружи — HTTPS к сайту ${DOMAIN} на этом же IP
+  # (self-steal, сертификат настоящий). Нужен, когда режут UDP. Xray ≥ 26.9.8 пускает только клиентов
+  # с ключом X25519MLKEM768: у mihomo для этого отпечаток chrome + support-x25519mlkem768 (Р-08, Р-22).
+  - name: "${ID}/tcp"
+    type: vless
+    server: ${IPV4}
+    port: 443
+    uuid: ${XRAY_UUID}
+    udp: true
+    packet-encoding: xudp
+    tls: true
+    servername: ${DOMAIN}
+    alpn: [h2]
+    client-fingerprint: chrome
+    encryption: ""
+    network: xhttp
+    reality-opts:
+      public-key: ${XRAY_PBK}
+      short-id: ${XRAY_SID}
+      support-x25519mlkem768: true
+    xhttp-opts:
+      path: "${XRAY_PATH}"
+      host: ${DOMAIN}
+      mode: stream-one
+      reuse-settings:          # у mihomo без этого блока каждое соединение — новый TCP+TLS (лишние RTT)
+        max-concurrency: "16-32"
+        h-max-request-times: "600-900"
+        h-max-reusable-secs: "1800-3000"
+${IFACE_PROXY_LINE}
+
+#@server-end
+proxy-groups:
+  - name: TUNNEL
+    type: fallback
+    # Порядок (Р-22): у сервера сначала udp — пинг не растёт под нагрузкой; затем tcp — запасной, если режут UDP
+    # (быстрее на больших загрузках, но под нагрузкой пинг вдвое выше). Следующий сервер — только когда у
+    # предыдущего не живо ничего. <id>/awg в группу не входят: без SS сверху медленнее, а падают вместе с <id>/udp.
+    proxies: [${GROUP_PROXIES}]
+    url: https://www.gstatic.com/generate_204
+    interval: 10               # учение «UDP отрезан»: при 60 с перерыв был 25 с; 10 с — обнаружение ≤ 15 с, возврат ≤ 10 с (Р-24)
+    timeout: 5000
+    max-failed-times: 2        # после 2 неудачных соединений — внеочередная проверка (по умолчанию 5 → перерыв 25 с)
+    lazy: false
+
+rules:
+  # Адреса внутри туннеля (SSH и DNS сервера) — всегда через <id>/awg своего сервера: tcp их не пускает (частные
+  # адреса закрыты), а udp сам живёт внутри awg. Так служебный вход на сервер не зависит от состояния udp и tcp.
+${SERVER_RULES}
+  - MATCH,TUNNEL               # никакого DIRECT: нет туннеля — нет соединения

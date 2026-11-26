@@ -1,0 +1,159 @@
+{
+  "_о_файле": "Программы, которые можно направить в туннель Tau-VPN, и их защита от утечек (Windows). Это рецепты: все записи выключены (\"active\": false). Правила брандмауэра создаёт client\\apps.ps1 apply только для записей с \"active\": true. Включать — по одной, проверив, что программа работает через туннель (apps.ps1 seen): после замка программа без туннеля в сеть не выйдет.",
+  "_поля": {
+    "id": "короткое имя латиницей; входит в имя правила брандмауэра",
+    "name": "понятное имя",
+    "kind": "A — своя настройка прокси; B — Chromium/Electron (флаги или политика); C — консольная, переменные HTTP(S)_PROXY; D — прокси не умеет; tunnel — сам клиент",
+    "macos": "то же для macOS: как направить программу в туннель (вход тот же 127.0.0.1:8891). Замков брандмауэра на macOS нет (необязательный аналог — LuLu, вручную)",
+    "exe": "пути к exe; можно %USERPROFILE%, %LOCALAPPDATA%, %APPDATA%, %ProgramFiles%, %SystemRoot%, %TUNNEL% (папка проекта), %APPX:<имя пакета>% (папка программы из Microsoft Store) и * в любом месте пути",
+    "how": "как программа направлена в туннель (вход — 127.0.0.1:8891, HTTP и SOCKS5)",
+    "lock": "loopback — никуда, кроме 127.0.0.1 (без туннеля сети нет); loopback+lan — плюс домашняя сеть; server — только 127.0.0.1 и свои серверы (адреса IPV4 из secrets\\servers\\*\\server.env); none — без правила",
+    "active": "true — apply создаёт правило; false — запись только в списке",
+    "note": "что учесть"
+  },
+  "apps": [
+    {
+      "id": "tunnel-mihomo",
+      "name": "Клиент Tau-VPN (mihomo)",
+      "kind": "tunnel",
+      "exe": ["%TUNNEL%\\client\\bin\\mihomo.exe"],
+      "how": "сам клиент: соединяется только со своими серверами (UDP AmneziaWG и TCP 443) через физический адаптер",
+      "macos": "macOS: ~/pc-tunnel/client/bin/mihomo (папка проекта), запускает сторож tunnel-agent через LaunchAgent (client/tunnel.sh install). Замков брандмауэра на macOS нет",
+      "lock": "server",
+      "active": false,
+      "note": "если у сервера сменился IP или добавлен сервер — make_client_config.py, затем сразу apps.ps1 apply (окно UAC), иначе правило не пустит mihomo к новому адресу. apply сам снимет это правило, если после него каналы умерли"
+    },
+    {
+      "id": "claude-code",
+      "name": "Claude Code (расширение VS Code и CLI)",
+      "kind": "C",
+      "exe": [
+        "%USERPROFILE%\\.vscode\\extensions\\anthropic.claude-code-*-win32-x64\\resources\\native-binary\\claude.exe",
+        "%USERPROFILE%\\.local\\bin\\claude.exe"
+      ],
+      "how": "переменные HTTP_PROXY / HTTPS_PROXY / ALL_PROXY = http://127.0.0.1:8891 в настройках Claude Code (env в settings.json) или запуск через client\\run.cmd claude. Дочерние процессы (git, npm, python, curl) получают те же переменные",
+      "macos": "macOS: export HTTPS_PROXY=http://127.0.0.1:8891 HTTP_PROXY=... ALL_PROXY=... NO_PROXY=localhost,127.0.0.1 NODE_USE_ENV_PROXY=1 в ~/.zshrc (все новые терминалы) либо разово: client/run.sh claude. Расширение VS Code берёт настройки VS Code (см. vscode)",
+      "lock": "loopback",
+      "active": false,
+      "note": "в пути — версия расширения: после обновления расширения нужен apps.ps1 apply, до этого новая версия без правила"
+    },
+    {
+      "id": "vscode",
+      "name": "Visual Studio Code",
+      "kind": "B",
+      "exe": ["%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe", "%ProgramFiles%\\Microsoft VS Code\\Code.exe"],
+      "how": "настройка \"http.proxy\": \"http://127.0.0.1:8891\" и \"http.proxySupport\": \"override\" в settings.json",
+      "macos": "macOS: тот же settings.json (Cmd+Shift+P, Preferences: Open User Settings JSON; файл ~/Library/Application Support/Code/User/settings.json): \"http.proxy\": \"http://127.0.0.1:8891\", \"http.proxySupport\": \"override\"",
+      "lock": "loopback",
+      "active": false,
+      "note": "правило на Code.exe не касается терминала VS Code: pwsh, git, node — свои exe со своими переменными окружения"
+    },
+    {
+      "id": "chrome",
+      "name": "Google Chrome",
+      "kind": "B",
+      "exe": ["%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe"],
+      "how": "политики Chrome (HKLM\\SOFTWARE\\Policies\\Google\\Chrome): ProxyMode=fixed_servers, ProxyServer=127.0.0.1:8891, WebRtcIPHandling=disable_non_proxied_udp, QuicAllowed=0 (иначе часть трафика идёт по QUIC/UDP мимо прокси)",
+      "macos": "macOS: запуск с флагами: open -na 'Google Chrome' --args --proxy-server=http://127.0.0.1:8891 --disable-quic --force-webrtc-ip-handling-policy=disable_non_proxied_udp (только если Chrome закрыт целиком) либо системный прокси: client/macos-proxy.sh on",
+      "lock": "loopback",
+      "active": false,
+      "note": "сайты будут видеть адрес сервера, часть местных банков и госсайтов может не пустить — для них держать другой браузер напрямую. Обновление Chrome (GoogleUpdater) — отдельный exe, здесь не защищён"
+    },
+    {
+      "id": "opera-gx",
+      "name": "Opera GX",
+      "kind": "B",
+      "exe": ["%LOCALAPPDATA%\\Programs\\Opera GX\\opera.exe", "%LOCALAPPDATA%\\Programs\\Opera GX\\*\\opera.exe"],
+      "how": "client\\opera.ps1 on: флаги --proxy-server=\"http://127.0.0.1:8891\" --disable-quic --force-webrtc-ip-handling-policy=disable_non_proxied_udp во всех местах запуска (ярлыки, автозапуск Run, команда «открыть в Opera»); --no-proxy-server убирается",
+      "macos": "macOS: open -na 'Opera GX' --args --proxy-server=http://127.0.0.1:8891 --disable-quic --force-webrtc-ip-handling-policy=disable_non_proxied_udp (Opera закрыта целиком) либо client/macos-proxy.sh on. opera.ps1 на macOS не нужен",
+      "lock": "none",
+      "active": false,
+      "note": "запуск exe мимо ярлыков — без флагов, напрямую; обновление Opera может переписать автозапуск — тогда снова opera.ps1 on. Замок не ставится: у Opera несколько exe, и обновлятор меняет папку версии"
+    },
+    {
+      "id": "telegram",
+      "name": "Telegram Desktop",
+      "kind": "A",
+      "exe": ["%APPDATA%\\Telegram Desktop\\Telegram.exe", "%APPDATA%\\Telegram Desktop\\Updater.exe"],
+      "how": "Настройки → Продвинутые настройки → Тип соединения → свой прокси SOCKS5 127.0.0.1:8891 без логина, «Использовать прокси для звонков» — вкл.; Конфиденциальность → Звонки → Peer-to-peer → «Никто»",
+      "macos": "macOS: Настройки > Продвинутые > Тип соединения > Использовать собственный прокси > SOCKS5, 127.0.0.1, порт 8891, без логина. Либо ссылка tg://socks?server=127.0.0.1&port=8891 (open 'tg://socks?server=127.0.0.1&port=8891')",
+      "lock": "loopback",
+      "active": false,
+      "note": "именно SOCKS5, не HTTP: через HTTP-прокси Telegram работает в медленном режиме. Проверка дата-центров — scripts\\tg_probe.py"
+    },
+    {
+      "id": "whatsapp",
+      "name": "WhatsApp (Microsoft Store)",
+      "kind": "B",
+      "exe": ["%APPX:5319275A.WhatsAppDesktop%\\WhatsApp.Root.exe"],
+      "how": "client\\whatsapp.ps1 on → restart: флаг WebView2 только для WhatsApp — HKCU\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments «WhatsApp.Root.exe» = --proxy-server=socks5://127.0.0.1:8891 --force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+      "macos": "macOS: приложение WhatsApp своего прокси не имеет; использует системный прокси: client/macos-proxy.sh on (на время использования) либо веб-версия в браузере с флагом прокси",
+      "lock": "none",
+      "active": false,
+      "note": "в сеть ходит не WhatsApp.Root.exe, а общий движок Windows msedgewebview2.exe (им пользуются и другие программы) — замок брандмауэра задел бы чужие программы, поэтому без правила. С флагом движок в обход прокси не ходит (туннель не работает — WhatsApp без связи)"
+    },
+    {
+      "id": "camoufox",
+      "name": "Браузер для автоматизации (Camoufox)",
+      "kind": "A",
+      "exe": ["%LOCALAPPDATA%\\camoufox\\camoufox\\Cache\\browsers\\official\\*\\camoufox.exe"],
+      "how": "client\\browser\\tunnel_browser.py задаёт браузеру прокси http://127.0.0.1:8891 (переменная PC_TUNNEL_BROWSER_PORT меняет порт), WebRTC выключен",
+      "macos": "macOS: тот же скрипт client/browser/tunnel_browser.py (прокси http://127.0.0.1:8891 задаётся в нём); отдельных действий не нужно",
+      "lock": "loopback",
+      "active": false,
+      "note": "правило — запасной замок на случай ошибки в настройке; node.exe (Playwright MCP) не запирается: им пользуются и другие программы"
+    },
+    {
+      "id": "git",
+      "name": "Git for Windows",
+      "kind": "C",
+      "exe": [
+        "%ProgramFiles%\\Git\\mingw64\\bin\\git.exe",
+        "%ProgramFiles%\\Git\\mingw64\\libexec\\git-core\\git.exe",
+        "%ProgramFiles%\\Git\\mingw64\\libexec\\git-core\\git-remote-http*.exe"
+      ],
+      "how": "client\\run.cmd git … — https: прокси поверх .gitconfig (GIT_CONFIG_*); ssh: GIT_SSH_COMMAND через connect.exe. Проверка — scripts\\check_tools.py",
+      "macos": "macOS: git config --global http.proxy http://127.0.0.1:8891 (или разово client/run.sh git ...: переменные GIT_CONFIG_*, .gitconfig не трогается); для ssh-ремоутов run.sh задаёт GIT_SSH_COMMAND с nc -X 5 -x 127.0.0.1:8891",
+      "lock": "loopback",
+      "active": false,
+      "note": "после замка git без run.cmd (или без HTTP(S)_PROXY) в сеть не выйдет: git push / pull / clone — только «client\\run.cmd git …» или из программы, где переменные уже заданы"
+    },
+    {
+      "id": "ssh",
+      "name": "ssh (Git for Windows и OpenSSH Windows)",
+      "kind": "C",
+      "exe": [
+        "%ProgramFiles%\\Git\\usr\\bin\\ssh.exe",
+        "%SystemRoot%\\System32\\OpenSSH\\ssh.exe",
+        "%ProgramFiles%\\Git\\mingw64\\bin\\connect.exe"
+      ],
+      "how": "client\\ssh.cmd user@host … (ProxyCommand через connect.exe на 127.0.0.1:8891, имя хоста резолвит сервер); git по ssh — client\\run.cmd git …",
+      "macos": "macOS: client/ssh.sh user@host (ProxyCommand nc -X 5 -x 127.0.0.1:8891 %h %p); постоянно — в ~/.ssh/config: Host example.com / ProxyCommand nc -X 5 -x 127.0.0.1:8891 %h %p",
+      "lock": "loopback",
+      "active": false,
+      "note": "ssh сам переменные прокси не понимает: после замка обычный «ssh host» не соединится — только client\\ssh.cmd. Свой сервер проект достаёт через scripts\\remote.py (python, не ssh.exe) — замок ему не мешает. Нужен ssh к машинам домашней сети — lock «loopback+lan»"
+    },
+    {
+      "id": "curl",
+      "name": "curl",
+      "kind": "C",
+      "exe": ["%SystemRoot%\\System32\\curl.exe", "%ProgramFiles%\\Git\\mingw64\\bin\\curl.exe"],
+      "how": "переменные HTTP(S)_PROXY (из Claude Code — уже заданы), из терминала — client\\run.cmd curl …",
+      "macos": "macOS: curl -x http://127.0.0.1:8891 URL или client/run.sh curl URL (переменные ALL_PROXY/HTTPS_PROXY)",
+      "lock": "loopback",
+      "active": false,
+      "note": "учение apps.ps1 test пользуется своей копией curl в client\\out\\test — замок ему не мешает. «curl --noproxy» после замка в сеть не выйдет — так и задумано"
+    },
+    {
+      "id": "python",
+      "name": "Python (python.org и uv)",
+      "kind": "C",
+      "exe": ["%LOCALAPPDATA%\\Programs\\Python\\Python3*\\python*.exe", "%APPDATA%\\uv\\python\\*\\python*.exe"],
+      "how": "переменные HTTP(S)_PROXY: из Claude Code — уже заданы, из терминала — client\\run.cmd python …",
+      "macos": "macOS: client/run.sh python3 script.py (requests/pip читают HTTPS_PROXY); pip: client/run.sh pip install ...",
+      "lock": "server",
+      "active": false,
+      "note": "замок «127.0.0.1 и свои серверы»: служебный вход на сервер (scripts\\remote.py, в том числе --via direct) продолжает работать. Затрагивает ВСЕ программы на этом python: pip и скрипты вне Claude Code — только через run.cmd"
+    }
+  ]
+}

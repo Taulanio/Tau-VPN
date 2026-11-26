@@ -1,0 +1,8 @@
+{
+  "name": "tunnel-browser-mcp",
+  "private": true,
+  "description": "Tau-VPN: Playwright MCP, pinned to the Playwright 1.62 line used by camoufox 0.5.9",
+  "dependencies": {
+    "@playwright/mcp": "0.0.78"
+  }
+}

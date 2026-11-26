@@ -1,0 +1,27 @@
+# Секреты, ключи, сгенерированные конфиги с ключами — никогда в git
+secrets/
+*.key
+*.pem
+*.conf.local
+client/out/
+server/out/
+# резервные копии, которые делают server-ip.ps1 и другие скрипты (могут содержать адреса)
+*.bak-*
+
+# Логи замеров могут содержать адреса
+logs/
+
+# Бинарники клиента (mihomo, сторож, значок) — скачиваются и собираются на месте (версия + SHA256)
+client/bin/
+
+__pycache__/
+*.pyc
+
+# Браузер Camoufox (окружение, кэш, пакеты node, рабочие файлы)
+client/browser/.venv/
+client/browser/.uv-cache/
+client/browser/mcp/node_modules/
+client/browser/out/
+
+# Рабочие материалы сборки (не публикуются)
+_work/

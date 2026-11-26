@@ -1,0 +1,6 @@
+# Концы строк фиксированы: .sh — LF (иначе bash на macOS/сервере ломается), .cmd — CRLF (cmd.exe).
+*.sh   text eol=lf
+*.cmd  text eol=crlf
+*.png  binary
+*.woff2 binary
+*.exe  binary

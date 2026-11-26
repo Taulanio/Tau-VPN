@@ -1,0 +1,20 @@
+# Tau-VPN: пример SSH-конфига для ручного входа на сервер <id>. Обычно не нужен: scripts/remote.py и
+# scripts/deploy_server.py входят сами (ключ secrets/servers/<id>/ssh_key, known_hosts — рядом).
+# Скопировать в secrets/servers/<id>/ssh_config (вне git), заменить <...>, затем:
+#   ssh -F secrets/servers/<id>/ssh_config tunnel-<id>
+Host tunnel-<id>
+  HostName <IPV4 из secrets/servers/<id>/server.env>
+  Port 22
+  User root
+  IdentityFile <путь к репозиторию>/secrets/servers/<id>/ssh_key
+  IdentitiesOnly yes                 # не предлагать серверу другие ключи
+  UserKnownHostsFile <путь к репозиторию>/secrets/servers/<id>/known_hosts
+  StrictHostKeyChecking yes          # ключ хоста записан при первом входе (remote.py --accept-new-host-key)
+  PasswordAuthentication no
+  KbdInteractiveAuthentication no
+  ForwardAgent no
+  ServerAliveInterval 30
+  ServerAliveCountMax 4
+# Встроенный ssh Windows требует, чтобы файл ключа был доступен только владельцу:
+#   icacls secrets\servers\<id>\ssh_key /inheritance:r /grant:r "%USERNAME%:F"
+# macOS/Linux: chmod 600 secrets/servers/<id>/ssh_key

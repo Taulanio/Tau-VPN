@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Tau-VPN: значок tunnel-tray (LaunchAgent пользователя, без root). __ROOT__ подставляет client/tunnel.sh install. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>org.pc-tunnel.tray</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>__ROOT__/client/bin/tunnel-tray</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>__ROOT__/client/bin</string>
+  <key>RunAtLoad</key>
+  <true/>
+  <!-- перезапуск, только если значок упал; второй экземпляр (его запустил сторож) выходит с кодом 0 и не перезапускается. Если значок вышел позже, его поднимает сторож (client/agent, superviseTray) -->
+  <key>KeepAlive</key>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
+  <key>ThrottleInterval</key>
+  <integer>30</integer>
+  <key>LimitLoadToSessionType</key>
+  <string>Aqua</string>
+  <key>ProcessType</key>
+  <string>Background</string>
+  <key>StandardOutPath</key>
+  <string>__ROOT__/logs/launchd-tray.log</string>
+  <key>StandardErrorPath</key>
+  <string>__ROOT__/logs/launchd-tray.log</string>
+</dict>
+</plist>

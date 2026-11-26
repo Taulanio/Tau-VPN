@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tau-VPN</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page">
+
+  <header class="top">
+    <div class="logo"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/></svg>Tau-VPN</div>
+    <div class="upd" id="upd">загрузка…</div>
+  </header>
+
+  <section id="notoken" class="warnbox" role="alert" hidden>
+    <strong>Откройте панель из значка.</strong> Щёлкните значок Tau-VPN (в трее Windows или в строке меню macOS): прямой адрес без токена не работает, так панель защищена от других сайтов.
+  </section>
+
+  <section id="hero" class="hero ok" aria-live="polite">
+    <div class="hero-title"><span class="dot" aria-hidden="true"></span><h1 id="h-title">Загрузка…</h1></div>
+
+    <div class="exit" id="h-exit" hidden>
+      <span class="flag-big" id="h-flag" role="img"></span>
+      <div>
+        <div class="exit-name" id="h-where"></div>
+        <div class="exit-ip" id="h-ip"></div>
+      </div>
+    </div>
+
+    <div class="cards3" id="h-cards" hidden>
+      <div class="mini wide"><div class="l">Канал</div><div class="v" id="c-name"></div><div class="n" id="c-tech"></div></div>
+      <div class="mini"><div class="l">Задержка</div><div class="v" id="c-ping"></div><div class="n" id="c-pnote"></div></div>
+      <div class="mini"><div class="l">Как выбран</div><div class="v" id="c-how"></div><div class="n" id="c-hnote"></div></div>
+    </div>
+
+    <p class="hero-note" id="h-note"></p>
+
+    <ol class="steps" id="h-steps" hidden>
+      <li>Проверьте Wi-Fi или кабель: есть ли сеть вообще.</li>
+      <li>Нажмите «Проверить пути» ниже: сторож переберёт все каналы ещё раз.</li>
+      <li>Не помогло за 10 минут — сервер упал или его IP заблокирован. Что делать: <b>docs/runbooks/смена-IP.md</b>.</li>
+    </ol>
+
+    <div class="btns">
+      <button type="button" class="btn main" id="btn-check">Проверить пути</button>
+      <button type="button" class="btn ghost" id="btn-auto" hidden>Вернуть «Авто»</button>
+    </div>
+  </section>
+
+  <section class="tiles">
+    <div class="tile"><div class="l">Скорость сейчас</div><div class="v" id="t-speed">—</div><div class="n" id="t-speedn"></div></div>
+    <div class="tile"><div class="l" id="t-upl">Без обрывов</div><div class="v" id="t-up">—</div><div class="n" id="t-upn"></div></div>
+    <div class="tile"><div class="l">Соединений сейчас</div><div class="v" id="t-conns">—</div><div class="n" id="t-connsn"></div></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Все пути до серверов</h2><div class="sub" id="auto-line"></div></div>
+    <div id="rows" class="flat"></div>
+    <div class="dashed" id="one-server" hidden>Сервер один. Два пути к нему спасают от блокировки протокола, но не от падения сервера или блокировки его IP. Второй сервер у другого хостера — в ГАЙДЕ, шаг «Второй сервер».</div>
+  </section>
+
+  <section class="card tight">
+    <div class="card-head"><h2>Через туннель идут</h2><div class="sub" id="proc-line"></div></div>
+    <div class="phead" aria-hidden="true"><span class="c-app">Процесс</span><span class="c-n">Соединения</span><span class="c-tr">Трафик</span><span class="c-to">Куда</span></div>
+    <div id="procs" class="flat"></div>
+    <p class="hint" id="proc-hint">Мимо туннеля не уходит ничего: у клиента нет прямого выхода.</p>
+  </section>
+
+  <section class="card">
+    <h2>Что происходило</h2>
+    <div id="events" class="flat"></div>
+  </section>
+
+  <div class="foot" id="foot"></div>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
